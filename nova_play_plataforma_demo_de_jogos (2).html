@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NOVA PLAY - Modo Demonstração</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fonte Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <!-- Ícones Lucide -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            bgMain: '#0b1120',
+            bgPanel: '#0f172a',
+            bgCard: '#1e293b',
+            emeraldAccent: '#10b981',
+            goldAccent: '#f59e0b',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #0b1120;
+      color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Scrollbar personalizada */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #10b981;
+    }
+
+    /* Efeitos de brilho e cards */
+    .game-card {
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    .game-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 12px 24px -8px rgba(16, 185, 129, 0.25);
+      border-color: rgba(16, 185, 129, 0.5);
+    }
+
+    .mine-tile {
+      transition: all 0.15s ease;
+    }
+    .mine-tile:hover:not(:disabled) {
+      transform: scale(1.04);
+      border-color: #10b981;
+    }
+
+    @keyframes pulse-glow {
+      0%, 100% { box-shadow: 0 0 15px rgba(16, 185, 129, 0.3); }
+      50% { box-shadow: 0 0 28px rgba(16, 185, 129, 0.6); }
+    }
+    .glow-btn {
+      animation: pulse-glow 2.5s infinite;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade {
+      animation: fadeIn 0.25s ease-out forwards;
+    }
+
+    /* Animação do foguete */
+    #crashCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header fixo -->
+  <header class="sticky top-0 z-40 bg-bgPanel/95 backdrop-blur-md border-b border-slate-800 px-3 sm:px-6 h-16 flex items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <!-- Botão menu mobile -->
+      <button id="mobileMenuBtn" class="lg:hidden p-2 rounded-lg text-slate-300 hover:bg-slate-800" aria-label="Abrir Menu">
+        <i data-lucide="menu" class="w-5 h-5"></i>
+      </button>
+
+      <!-- Logo -->
+      <a href="#" onclick="switchView('home'); return false;" class="flex items-center gap-2 shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+          <i data-lucide="zap" class="w-5 h-5 text-slate-950 fill-slate-950"></i>
+        </div>
+        <span class="font-black text-lg sm:text-xl tracking-tight text-white">NOVA<span class="text-emerald-400">PLAY</span></span>
+      </a>
+    </div>
+
+    <!-- Barra de busca (desktop) -->
+    <div class="hidden md:flex items-center flex-1 max-w-md mx-4 relative">
+      <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5"></i>
+      <input
+        type="text"
+        id="searchInput"
+        placeholder="Buscar jogos (Crash, Mines, Roleta...)"
+        class="w-full bg-slate-900 border border-slate-700/80 rounded-xl py-2 pl-10 pr-4 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-emerald-500 transition-colors"
+      >
+    </div>
+
+    <!-- Saldo fictício e ações -->
+    <div class="flex items-center gap-2 sm:gap-3">
+      <div class="flex items-center bg-slate-900 border border-slate-700 rounded-xl p-1 pl-3 gap-2 sm:gap-3">
+        <div class="flex flex-col leading-tight">
+          <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Saldo Demo</span>
+          <span id="balanceDisplay" class="text-sm sm:text-base font-bold text-emerald-400 tabular-nums">R$ 1.000,00</span>
+        </div>
+        <button
+          id="reloadBalanceBtn"
+          onclick="reloadBalance()"
+          title="Adicionar +R$ 1.000,00 fictícios"
+          class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs px-2.5 sm:px-3 py-2 rounded-lg transition-colors flex items-center gap-1 shrink-0"
+        >
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Recarregar</span>
+        </button>
+      </div>
+
+      <!-- Perfil Demo -->
+      <div class="hidden sm:flex items-center gap-2 bg-slate-800/70 border border-slate-700/60 rounded-xl px-2.5 py-1.5">
+        <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-amber-500 to-yellow-300 flex items-center justify-center text-slate-950 font-bold text-xs">
+          VD
+        </div>
+        <div class="hidden xl:flex flex-col leading-tight pr-1">
+          <span class="text-xs font-semibold text-white">Visitante</span>
+          <span class="text-[10px] text-amber-400">Conta Demo</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="flex flex-1 relative">
+    <!-- Sidebar Desktop & Drawer Mobile -->
+    <aside id="sidebar" class="fixed lg:sticky top-16 left-0 z-30 h-[calc(100vh-4rem)] w-64 bg-bgPanel border-r border-slate-800 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 flex flex-col justify-between overflow-y-auto p-3 pb-24 lg:pb-6">
+      <div class="space-y-6">
+        <!-- Busca Mobile -->
+        <div class="md:hidden relative mb-2">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+          <input
+            type="text"
+            id="searchInputMobile"
+            placeholder="Buscar jogos..."
+            class="w-full bg-slate-900 border border-slate-700 rounded-xl py-2 pl-9 pr-3 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-emerald-500"
+          >
+        </div>
+
+        <div>
+          <p class="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Navegação</p>
+          <nav class="space-y-1">
+            <button data-cat="all" onclick="filterCategory('all')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              <i data-lucide="home" class="w-4 h-4"></i> Início
+            </button>
+            <button data-cat="populares" onclick="filterCategory('populares')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white transition-colors">
+              <i data-lucide="flame" class="w-4 h-4 text-amber-400"></i> Populares
+            </button>
+            <button data-cat="slots" onclick="filterCategory('slots')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white transition-colors">
+              <i data-lucide="sparkles" class="w-4 h-4 text-purple-400"></i> Slots Demo
+            </button>
+          </nav>
+        </div>
+
+        <div>
+          <p class="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Jogos Interativos</p>
+          <nav class="space-y-1">
+            <button onclick="openGame('crash')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white transition-colors">
+              <span class="flex items-center gap-3"><i data-lucide="rocket" class="w-4 h-4 text-emerald-400"></i> Crash (Foguete)</span>
+              <span class="text-[10px] bg-emerald-500/20 text-emerald-400 px-1.5 py-0.5 rounded font-bold">HOT</span>
+            </button>
+            <button onclick="openGame('mines')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white transition-colors">
+              <span class="flex items-center gap-3"><i data-lucide="gem" class="w-4 h-4 text-sky-400"></i> Mines</span>
+              <span class="text-[10px] bg-sky-500/20 text-sky-400 px-1.5 py-0.5 rounded font-bold">DEMO</span>
+            </button>
+            <button onclick="openGame('roleta')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white transition-colors">
+              <span class="flex items-center gap-3"><i data-lucide="disc-3" class="w-4 h-4 text-amber-400"></i> Roleta Rápida</span>
+            </button>
+          </nav>
+        </div>
+
+        <div>
+          <p class="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Outros</p>
+          <nav class="space-y-1">
+            <button data-cat="esportes" onclick="filterCategory('esportes')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white transition-colors">
+              <i data-lucide="trophy" class="w-4 h-4 text-amber-400"></i> Esportes (Simulado)
+            </button>
+            <button onclick="switchView('history')" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white transition-colors">
+              <span class="flex items-center gap-3"><i data-lucide="history" class="w-4 h-4 text-slate-400"></i> Histórico</span>
+              <span id="historyCountBadge" class="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded-full">0</span>
+            </button>
+          </nav>
+        </div>
+      </div>
+
+      <div class="mt-6 p-3.5 rounded-2xl bg-slate-900 border border-slate-800">
+        <p class="text-xs font-semibold text-white mb-1">Ambiente de Estudo</p>
+        <p class="text-[11px] text-slate-400 leading-relaxed">Todos os resultados são gerados localmente no seu navegador com saldo fictício.</p>
+      </div>
+    </aside>
+
+    <!-- Overlay Sidebar Mobile -->
+    <div id="sidebarOverlay" class="fixed inset-0 bg-black/60 z-20 hidden lg:hidden"></div>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-1 min-w-0 p-4 sm:p-6 pb-24 lg:pb-10 max-w-7xl mx-auto w-full">
+
+      <!-- Toast de Notificações -->
+      <div id="toastContainer" class="fixed bottom-20 lg:bottom-6 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+      <!-- VIEW: INÍCIO / CATÁLOGO -->
+      <section id="view-home" class="space-y-6 animate-fade">
+        <!-- Hero Banner -->
+        <div class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-emerald-950/70 to-slate-900 border border-slate-800 p-6 sm:p-8 lg:p-10">
+          <div class="absolute -right-12 -top-12 w-64 h-64 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none"></div>
+          <div class="absolute left-1/3 -bottom-16 w-56 h-56 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+          <div class="relative z-10 max-w-xl">
+            <span class="inline-flex items-center gap-1.5 bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-bold px-3 py-1 rounded-full mb-4">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> PLATAFORMA DE DEMONSTRAÇÃO
+            </span>
+            <h1 class="text-2xl sm:text-4xl font-black text-white leading-tight mb-3">
+              Explore os mini-jogos da <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-amber-400">NOVA PLAY</span>
+            </h1>
+            <p class="text-slate-300 text-sm sm:text-base mb-6">
+              Teste o Crash, Mines e Roleta Rápida usando apenas saldo fictício ilimitado. Sem cadastros e sem dinheiro real.
+            </p>
+            <div class="flex flex-wrap gap-3">
+              <button onclick="openGame('crash')" class="glow-btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-5 py-3 rounded-xl text-sm flex items-center gap-2 transition-colors">
+                <i data-lucide="rocket" class="w-4 h-4"></i> Jogar Crash Demo
+              </button>
+              <button onclick="openGame('mines')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-semibold px-5 py-3 rounded-xl text-sm flex items-center gap-2 transition-colors">
+                <i data-lucide="gem" class="w-4 h-4 text-sky-400"></i> Testar Mines
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Filtros rápidos (chips) -->
+        <div class="flex items-center gap-2 overflow-x-auto pb-1">
+          <button onclick="filterCategory('all')" class="chip-btn shrink-0 px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-500 text-slate-950">Todos</button>
+          <button onclick="filterCategory('populares')" class="chip-btn shrink-0 px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Populares</button>
+          <button onclick="filterCategory('crash')" class="chip-btn shrink-0 px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Crash</button>
+          <button onclick="filterCategory('mines')" class="chip-btn shrink-0 px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Mines</button>
+          <button onclick="filterCategory('roleta')" class="chip-btn shrink-0 px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Roleta</button>
+          <button onclick="filterCategory('slots')" class="chip-btn shrink-0 px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Slots</button>
+          <button onclick="filterCategory('esportes')" class="chip-btn shrink-0 px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Esportes</button>
+        </div>
+
+        <!-- Título da Grade -->
+        <div class="flex items-center justify-between">
+          <h2 id="catalogTitle" class="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+            <i data-lucide="layout-grid" class="w-5 h-5 text-emerald-400"></i>
+            Todos os Jogos
+          </h2>
+          <span id="gameCount" class="text-xs text-slate-400 font-medium"></span>
+        </div>
+
+        <!-- Grade de Jogos -->
+        <div id="gamesGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-5"></div>
+      </section>
+
+      <!-- VIEW: MINI-JOGO CRASH -->
+      <section id="view-crash" class="hidden space-y-4 animate-fade">
+        <div class="flex items-center justify-between">
+          <button onclick="switchView('home')" class="flex items-center gap-2 text-sm text-slate-400 hover:text-white transition-colors">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i> Voltar aos jogos
+          </button>
+          <span class="text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-3 py-1 rounded-full">Crash Demo</span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <!-- Controles Crash -->
+          <div class="bg-bgPanel border border-slate-800 rounded-2xl p-5 flex flex-col gap-4 order-2 lg:order-1">
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-1.5">Valor da Aposta (Fictício)</label>
+              <div class="relative">
+                <span class="absolute left-3.5 top-2.5 text-sm font-bold text-emerald-400">R$</span>
+                <input id="crashBetInput" type="number" min="1" step="10" value="50" class="w-full bg-slate-900 border border-slate-700 rounded-xl py-2.5 pl-10 pr-4 text-white font-bold focus:outline-none focus:border-emerald-500">
+              </div>
+              <div class="grid grid-cols-4 gap-2 mt-2">
+                <button onclick="setBetValue('crashBetInput', 10)" class="bg-slate-800 hover:bg-slate-700 text-xs font-semibold py-1.5 rounded-lg">10</button>
+                <button onclick="setBetValue('crashBetInput', 50)" class="bg-slate-800 hover:bg-slate-700 text-xs font-semibold py-1.5 rounded-lg">50</button>
+                <button onclick="setBetValue('crashBetInput', 100)" class="bg-slate-800 hover:bg-slate-700 text-xs font-semibold py-1.5 rounded-lg">100</button>
+                <button onclick="setBetValue('crashBetInput', 250)" class="bg-slate-800 hover:bg-slate-700 text-xs font-semibold py-1.5 rounded-lg">250</button>
+              </div>
+            </div>
+
+            <button id="crashActionBtn" onclick="handleCrashAction()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-3.5 rounded-xl text-base transition-all shadow-lg shadow-emerald-500/20">
+              Apostar Demo
+            </button>
+
+            <div class="mt-2">
+              <p class="text-xs font-semibold text-slate-400 mb-2">Últimos Multiplicadores</p>
+              <div id="crashRecent" class="flex flex-wrap gap-1.5">
+                <span class="px-2.5 py-1 rounded-lg bg-slate-800 text-emerald-400 text-xs font-bold">2.41x</span>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-800 text-rose-400 text-xs font-bold">1.18x</span>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-800 text-amber-400 text-xs font-bold">5.02x</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tela do Gráfico Crash -->
+          <div class="lg:col-span-2 bg-bgPanel border border-slate-800 rounded-2xl p-4 relative overflow-hidden h-80 sm:h-96 flex items-center justify-center order-1 lg:order-2">
+            <canvas id="crashCanvas"></canvas>
+            <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+              <div id="crashMultiplierDisplay" class="text-5xl sm:text-7xl font-black text-white tabular-nums drop-shadow-lg">1.00x</div>
+              <div id="crashStatusText" class="mt-2 text-sm font-semibold text-slate-400">Pronto para decolar</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: MINI-JOGO MINES -->
+      <section id="view-mines" class="hidden space-y-4 animate-fade">
+        <div class="flex items-center justify-between">
+          <button onclick="switchView('home')" class="flex items-center gap-2 text-sm text-slate-400 hover:text-white transition-colors">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i> Voltar aos jogos
+          </button>
+          <span class="text-xs font-semibold bg-sky-500/15 text-sky-400 border border-sky-500/30 px-3 py-1 rounded-full">Mines Demo (5x5)</span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <!-- Controles Mines -->
+          <div class="bg-bgPanel border border-slate-800 rounded-2xl p-5 flex flex-col gap-4 order-2 lg:order-1">
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-1.5">Valor da Aposta (Fictício)</label>
+              <div class="relative">
+                <span class="absolute left-3.5 top-2.5 text-sm font-bold text-emerald-400">R$</span>
+                <input id="minesBetInput" type="number" min="1" step="10" value="50" class="w-full bg-slate-900 border border-slate-700 rounded-xl py-2.5 pl-10 pr-4 text-white font-bold focus:outline-none focus:border-emerald-500">
+              </div>
+              <div class="grid grid-cols-4 gap-2 mt-2">
+                <button onclick="setBetValue('minesBetInput', 10)" class="bg-slate-800 hover:bg-slate-700 text-xs font-semibold py-1.5 rounded-lg">10</button>
+                <button onclick="setBetValue('minesBetInput', 50)" class="bg-slate-800 hover:bg-slate-700 text-xs font-semibold py-1.5 rounded-lg">50</button>
+                <button onclick="setBetValue('minesBetInput', 100)" class="bg-slate-800 hover:bg-slate-700 text-xs font-semibold py-1.5 rounded-lg">100</button>
+                <button onclick="setBetValue('minesBetInput', 250)" class="bg-slate-800 hover:bg-slate-700 text-xs font-semibold py-1.5 rounded-lg">250</button>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-1.5">Quantidade de Bombas</label>
+              <select id="minesCountSelect" class="w-full bg-slate-900 border border-slate-700 rounded-xl py-2.5 px-3 text-white font-semibold focus:outline-none focus:border-emerald-500">
+                <option value="3">3 Bombas (Equilibrado)</option>
+                <option value="5" selected>5 Bombas (Médio)</option>
+                <option value="8">8 Bombas (Arriscado)</option>
+              </select>
+            </div>
+
+            <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex justify-between items-center">
+              <span class="text-xs text-slate-400">Multiplicador Atual</span>
+              <span id="minesMultDisplay" class="text-lg font-black text-amber-400 tabular-nums">1.00x</span>
+            </div>
+
+            <button id="minesActionBtn" onclick="handleMinesAction()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-3.5 rounded-xl text-base transition-all">
+              Iniciar Rodada
+            </button>
+          </div>
+
+          <!-- Grade 5x5 Mines -->
+          <div class="lg:col-span-2 bg-bgPanel border border-slate-800 rounded-2xl p-4 sm:p-6 flex flex-col items-center justify-center order-1 lg:order-2">
+            <div id="minesGrid" class="grid grid-cols-5 gap-2 sm:gap-3 w-full max-w-md aspect-square"></div>
+            <p id="minesStatus" class="mt-4 text-sm text-slate-400 font-medium">Configure a aposta e clique em "Iniciar Rodada".</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: MINI-JOGO ROLETA RÁPIDA -->
+      <section id="view-roleta" class="hidden space-y-4 animate-fade">
+        <div class="flex items-center justify-between">
+          <button onclick="switchView('home')" class="flex items-center gap-2 text-sm text-slate-400 hover:text-white transition-colors">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i> Voltar aos jogos
+          </button>
+          <span class="text-xs font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30 px-3 py-1 rounded-full">Roleta Demo</span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <!-- Controles Roleta -->
+          <div class="bg-bgPanel border border-slate-800 rounded-2xl p-5 flex flex-col gap-4 order-2 lg:order-1">
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-1.5">Valor da Aposta (Fictício)</label>
+              <div class="relative">
+                <span class="absolute left-3.5 top-2.5 text-sm font-bold text-emerald-400">R$</span>
+                <input id="roletaBetInput" type="number" min="1" step="10" value="50" class="w-full bg-slate-900 border border-slate-700 rounded-xl py-2.5 pl-10 pr-4 text-white font-bold focus:outline-none focus:border-emerald-500">
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-2">Escolha a Cor</label>
+              <div class="grid grid-cols-3 gap-2">
+                <button onclick="selectRouletteColor('red')" id="btn-red" class="roleta-color-btn py-3 rounded-xl font-bold text-xs bg-rose-600 hover:bg-rose-500 text-white border-2 border-transparent transition-all">
+                  Vermelho<br><span class="opacity-80">2x</span>
+                </button>
+                <button onclick="selectRouletteColor('green')" id="btn-green" class="roleta-color-btn py-3 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-500 text-white border-2 border-transparent transition-all">
+                  Verde<br><span class="opacity-80">14x</span>
+                </button>
+                <button onclick="selectRouletteColor('black')" id="btn-black" class="roleta-color-btn py-3 rounded-xl font-bold text-xs bg-slate-700 hover:bg-slate-600 text-white border-2 border-transparent transition-all">
+                  Preto<br><span class="opacity-80">2x</span>
+                </button>
+              </div>
+            </div>
+
+            <button id="roletaSpinBtn" onclick="spinRoulette()" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3.5 rounded-xl text-base transition-all">
+              Girar Roleta
+            </button>
+          </div>
+
+          <!-- Painel Roleta -->
+          <div class="lg:col-span-2 bg-bgPanel border border-slate-800 rounded-2xl p-6 flex flex-col items-center justify-center min-h-[300px] order-1 lg:order-2">
+            <div class="relative w-full max-w-lg overflow-hidden bg-slate-900 border-2 border-slate-700 rounded-2xl p-4 mb-6">
+              <!-- Indicador central -->
+              <div class="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-1 bg-amber-400 z-10 shadow-[0_0_12px_#f59e0b]"></div>
+              <div id="rouletteStrip" class="flex gap-2 items-center transition-transform duration-[3200ms] ease-out">
+                <!-- Preenchido por JS -->
+              </div>
+            </div>
+            <div id="rouletteResultText" class="text-base font-bold text-slate-300">Escolha uma cor e clique em "Girar Roleta".</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: HISTÓRICO -->
+      <section id="view-history" class="hidden space-y-4 animate-fade">
+        <div class="flex items-center justify-between flex-wrap gap-3">
+          <div>
+            <h2 class="text-xl font-bold text-white flex items-center gap-2">
+              <i data-lucide="history" class="w-5 h-5 text-emerald-400"></i>
+              Histórico de Rodadas (Demo)
+            </h2>
+            <p class="text-xs text-slate-400 mt-0.5">Registro das apostas fictícias feitas nesta sessão.</p>
+          </div>
+          <button onclick="clearHistory()" class="text-xs font-semibold text-slate-300 hover:text-rose-400 bg-slate-800 border border-slate-700 px-3 py-2 rounded-xl transition-colors">
+            Limpar Histórico
+          </button>
+        </div>
+
+        <div class="bg-bgPanel border border-slate-800 rounded-2xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-900/90 text-slate-400 text-xs uppercase border-b border-slate-800">
+                <tr>
+                  <th class="py-3.5 px-4">Jogo</th>
+                  <th class="py-3.5 px-4">Aposta Demo</th>
+                  <th class="py-3.5 px-4">Multiplicador</th>
+                  <th class="py-3.5 px-4">Resultado</th>
+                  <th class="py-3.5 px-4 text-right">Lucro/Prejuízo</th>
+                </tr>
+              </thead>
+              <tbody id="historyTableBody" class="divide-y divide-slate-800/70">
+                <tr>
+                  <td colspan="5" class="py-10 text-center text-slate-500 text-sm">Nenhuma rodada registrada ainda. Teste um dos mini-jogos!</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Barra de navegação inferior (Mobile) -->
+  <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-bgPanel/95 backdrop-blur-md border-t border-slate-800 flex items-center justify-around h-16 px-2">
+    <button onclick="switchView('home')" class="flex flex-col items-center justify-center gap-1 text-emerald-400 text-[10px] font-semibold">
+      <i data-lucide="home" class="w-5 h-5"></i> Início
+    </button>
+    <button onclick="openGame('crash')" class="flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-white text-[10px] font-semibold">
+      <i data-lucide="rocket" class="w-5 h-5"></i> Crash
+    </button>
+    <button onclick="openGame('mines')" class="flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-white text-[10px] font-semibold">
+      <i data-lucide="gem" class="w-5 h-5"></i> Mines
+    </button>
+    <button onclick="openGame('roleta')" class="flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-white text-[10px] font-semibold">
+      <i data-lucide="disc-3" class="w-5 h-5"></i> Roleta
+    </button>
+    <button onclick="switchView('history')" class="flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-white text-[10px] font-semibold">
+      <i data-lucide="history" class="w-5 h-5"></i> Histórico
+    </button>
+  </nav>
+
+  <script>
+    // =========================================================
+    // ESTADO GLOBAL (100% FICTÍCIO / CLIENT-SIDE)
+    // =========================================================
+    let balance = 1000.00;
+    let historyList = [];
+    let currentCategory = 'all';
+
+    // Catálogo de jogos fictícios
+    const gamesCatalog = [
+      { id: 'crash', name: 'Rocket Crash', category: 'crash', popular: true, badge: 'INTERATIVO', icon: 'rocket', color: 'from-emerald-500/20 to-teal-900/40', action: () => openGame('crash') },
+      { id: 'mines', name: 'Diamond Mines', category: 'mines', popular: true, badge: 'INTERATIVO', icon: 'gem', color: 'from-sky-500/20 to-blue-900/40', action: () => openGame('mines') },
+      { id: 'roleta', name: 'Roleta Rápida', category: 'roleta', popular: true, badge: 'INTERATIVO', icon: 'disc-3', color: 'from-amber-500/20 to-orange-900/40', action: () => openGame('roleta') },
+      { id: 'slot1', name: 'Tigre Dourado Demo', category: 'slots', popular: true, badge: 'DEMO VISUAL', icon: 'sparkles', color: 'from-amber-400/20 to-rose-900/40', action: () => showToast('Prévia visual: abra Crash, Mines ou Roleta para jogar!', 'info') },
+      { id: 'slot2', name: 'Cyber Fruits', category: 'slots', popular: false, badge: 'SLOTS', icon: 'cherry', color: 'from-purple-500/20 to-slate-900/40', action: () => showToast('Prévia visual: abra Crash, Mines ou Roleta para jogar!', 'info') },
+      { id: 'slot3', name: 'Olimpo Neon', category: 'slots', popular: true, badge: 'SLOTS', icon: 'zap', color: 'from-indigo-500/20 to-slate-900/40', action: () => showToast('Prévia visual: abra Crash, Mines ou Roleta para jogar!', 'info') },
+      { id: 'esp1', name: 'Brasileirão Simulado', category: 'esportes', popular: false, badge: 'ESPORTES', icon: 'trophy', color: 'from-emerald-500/20 to-slate-900/40', action: () => showToast('Módulo de esportes apenas ilustrativo nesta demo.', 'info') },
+      { id: 'esp2', name: 'Liga Europeia Demo', category: 'esportes', popular: false, badge: 'ESPORTES', icon: 'shield', color: 'from-cyan-500/20 to-slate-900/40', action: () => showToast('Módulo de esportes apenas ilustrativo nesta demo.', 'info') },
+    ];
+
+    function formatBRL(val) {
+      return val.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function updateBalanceUI() {
+      document.getElementById('balanceDisplay').textContent = formatBRL(balance);
+    }
+
+    function reloadBalance() {
+      balance += 1000;
+      updateBalanceUI();
+      showToast('+R$ 1.000,00 fictícios adicionados à sua conta demo!', 'success');
+    }
+
+    function setBetValue(inputId, val) {
+      const el = document.getElementById(inputId);
+      if (el) el.value = val;
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const div = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300',
+        error: 'bg-rose-500/20 border-rose-500/40 text-rose-300',
+        info: 'bg-slate-800 border-slate-700 text-slate-200'
+      };
+      div.className = `pointer-events-auto border px-4 py-2.5 rounded-xl text-xs font-semibold shadow-xl backdrop-blur-md animate-fade ${colors[type] || colors.info}`;
+      div.textContent = msg;
+      container.appendChild(div);
+      setTimeout(() => div.remove(), 3200);
+    }
+
+    function addHistory(game, bet, mult, won, profit) {
+      historyList.unshift({ game, bet, mult, won, profit });
+      document.getElementById('historyCountBadge').textContent = historyList.length;
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const tbody = document.getElementById('historyTableBody');
+      if (historyList.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-10 text-center text-slate-500 text-sm">Nenhuma rodada registrada ainda. Teste um dos mini-jogos!</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = historyList.map(item => `
+        <tr class="hover:bg-slate-800/40 transition-colors">
+          <td class="py-3 px-4 font-semibold text-white">${item.game}</td>
+          <td class="py-3 px-4 text-slate-300 tabular-nums">${formatBRL(item.bet)}</td>
+          <td class="py-3 px-4 text-amber-400 font-bold tabular-nums">${item.mult.toFixed(2)}x</td>
+          <td class="py-3 px-4">
+            <span class="px-2 py-0.5 rounded-md text-xs font-bold ${item.won ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'}">
+              ${item.won ? 'Vitória' : 'Derrota'}
+            </span>
+          </td>
+          <td class="py-3 px-4 text-right font-bold tabular-nums ${item.profit >= 0 ? 'text-emerald-400' : 'text-rose-400'}">
+            ${item.profit >= 0 ? '+' : ''}${formatBRL(item.profit)}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function clearHistory() {
+      historyList = [];
+      document.getElementById('historyCountBadge').textContent = '0';
+      renderHistory();
+      showToast('Histórico limpo.', 'info');
+    }
+
+    // Navegação entre telas
+    function switchView(viewName) {
+      ['home', 'crash', 'mines', 'roleta', 'history'].forEach(v => {
+        document.getElementById(`view-${v}`).classList.add('hidden');
+      });
+      document.getElementById(`view-${viewName}`).classList.remove('hidden');
+      closeMobileSidebar();
+      if (viewName === 'crash') resizeCrashCanvas();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function openGame(gameId) {
+      switchView(gameId);
+      if (gameId === 'roleta') initRouletteStrip();
+    }
+
+    // Menu mobile
+    const sidebar = document.getElementById('sidebar');
+    const sidebarOverlay = document.getElementById('sidebarOverlay');
+    document.getElementById('mobileMenuBtn').addEventListener('click', () => {
+      sidebar.classList.toggle('-translate-x-full');
+      sidebarOverlay.classList.toggle('hidden');
+    });
+    sidebarOverlay.addEventListener('click', closeMobileSidebar);
+    function closeMobileSidebar() {
+      sidebar.classList.add('-translate-x-full');
+      sidebarOverlay.classList.add('hidden');
+    }
+
+    // Renderizar catálogo e filtros
+    function renderCatalog() {
+      const searchDesktop = document.getElementById('searchInput').value.toLowerCase();
+      const searchMobile = document.getElementById('searchInputMobile').value.toLowerCase();
+      const query = searchDesktop || searchMobile;
+
+      const filtered = gamesCatalog.filter(g => {
+        const matchCat = currentCategory === 'all' || (currentCategory === 'populares' ? g.popular : g.category === currentCategory);
+        const matchSearch = g.name.toLowerCase().includes(query) || g.category.toLowerCase().includes(query);
+        return matchCat && matchSearch;
+      });
+
+      document.getElementById('gameCount').textContent = `${filtered.length} jogo(s)`;
+      const grid = document.getElementById('gamesGrid');
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full py-12 text-center text-slate-400">Nenhum jogo encontrado para esta busca.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map((g, idx) => `
+        <div onclick="gamesCatalog.find(x => x.id === '${g.id}').action()" class="game-card cursor-pointer bg-bgPanel border border-slate-800 rounded-2xl overflow-hidden flex flex-col justify-between">
+          <div class="h-32 sm:h-36 bg-gradient-to-br ${g.color} p-4 relative flex items-center justify-center">
+            <span class="absolute top-2.5 left-2.5 text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-950/70 text-emerald-400 border border-slate-700/60">
+              ${g.badge}
+            </span>
+            <i data-lucide="${g.icon}" class="w-12 h-12 text-white drop-shadow-lg"></i>
+          </div>
+          <div class="p-3.5 flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-white leading-tight">${g.name}</h3>
+              <span class="text-[11px] text-slate-400 capitalize">${g.category}</span>
+            </div>
+            <button class="bg-emerald-500/15 hover:bg-emerald-500 text-emerald-400 hover:text-slate-950 p-2 rounded-lg transition-colors shrink-0">
+              <i data-lucide="play" class="w-4 h-4 fill-current"></i>
+            </button>
+          </div>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function filterCategory(cat) {
+      currentCategory = cat;
+      switchView('home');
+      const titles = { all: 'Todos os Jogos', populares: 'Jogos Populares', slots: 'Slots Demo', crash: 'Crash', mines: 'Mines', roleta: 'Roleta', esportes: 'Esportes (Simulado)' };
+      document.getElementById('catalogTitle').innerHTML = `<i data-lucide="layout-grid" class="w-5 h-5 text-emerald-400"></i> ${titles[cat] || 'Jogos'}`;
+      renderCatalog();
+    }
+
+    document.getElementById('searchInput').addEventListener('input', renderCatalog);
+    document.getElementById('searchInputMobile').addEventListener('input', renderCatalog);
+
+    // =========================================================
+    // 1. MINI-JOGO CRASH (FOGUETE)
+    // =========================================================
+    let crashRunning = false;
+    let crashMult = 1.00;
+    let crashPoint = 2.00;
+    let crashBet = 0;
+    let crashRAF = null;
+    let crashStartTime = 0;
+
+    function resizeCrashCanvas() {
+      const canvas = document.getElementById('crashCanvas');
+      if (!canvas) return;
+      canvas.width = canvas.parentElement.clientWidth;
+      canvas.height = canvas.parentElement.clientHeight;
+      drawCrashGraph(crashMult, !crashRunning && crashMult > 1);
+    }
+    window.addEventListener('resize', resizeCrashCanvas);
+
+    function drawCrashGraph(mult, crashed = false) {
+      const canvas = document.getElementById('crashCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Grade sutil
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i < 5; i++) {
+        ctx.beginPath();
+        ctx.moveTo(0, (h / 5) * i);
+        ctx.lineTo(w, (h / 5) * i);
+        ctx.stroke();
+      }
+
+      const progress = Math.min((mult - 1) / 4, 1);
+      const endX = 30 + progress * (w - 60);
+      const endY = h - 30 - Math.pow(progress, 0.85) * (h - 70);
+
+      // Curva
+      ctx.beginPath();
+      ctx.moveTo(30, h - 30);
+      ctx.quadraticCurveTo(endX * 0.6, h - 30, endX, endY);
+      ctx.strokeStyle = crashed ? '#f43f5e' : '#10b981';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      // Ponto / foguete
+      ctx.beginPath();
+      ctx.arc(endX, endY, 7, 0, Math.PI * 2);
+      ctx.fillStyle = crashed ? '#f43f5e' : '#f59e0b';
+      ctx.fill();
+    }
+
+    function handleCrashAction() {
+      const btn = document.getElementById('crashActionBtn');
+      const multEl = document.getElementById('crashMultiplierDisplay');
+      const statusEl = document.getElementById('crashStatusText');
+
+      if (!crashRunning) {
+        const val = parseFloat(document.getElementById('crashBetInput').value);
+        if (isNaN(val) || val <= 0 || val > balance) {
+          showToast('Saldo fictício insuficiente ou valor inválido.', 'error');
+          return;
+        }
+        crashBet = val;
+        balance -= crashBet;
+        updateBalanceUI();
+
+        // Ponto de explosão aleatório realista para demo
+        const r = Math.random();
+        crashPoint = r < 0.08 ? 1.00 : Math.max(1.05, +(1 / (1 - r * 0.85)).toFixed(2));
+        crashMult = 1.00;
+        crashRunning = true;
+        crashStartTime = performance.now();
+
+        btn.textContent = `Sacar (${formatBRL(crashBet)})`;
+        btn.className = 'w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3.5 rounded-xl text-base transition-all';
+        multEl.className = 'text-5xl sm:text-7xl font-black text-emerald-400 tabular-nums drop-shadow-lg';
+        statusEl.textContent = 'Subindo! Clique em Sacar antes da explosão.';
+        resizeCrashCanvas();
+
+        const loop = (now) => {
+          if (!crashRunning) return;
+          const elapsed = (now - crashStartTime) / 1000;
+          crashMult = +(1 + elapsed * 0.35 + Math.pow(elapsed, 2) * 0.08).toFixed(2);
+          multEl.textContent = `${crashMult.toFixed(2)}x`;
+          btn.textContent = `Sacar (${formatBRL(crashBet * crashMult)})`;
+          drawCrashGraph(crashMult, false);
+
+          if (crashMult >= crashPoint) {
+            crashRunning = false;
+            multEl.textContent = `${crashPoint.toFixed(2)}x`;
+            multEl.className = 'text-5xl sm:text-7xl font-black text-rose-500 tabular-nums drop-shadow-lg';
+            statusEl.textContent = '💥 Explodiu!';
+            btn.textContent = 'Apostar Demo';
+            btn.className = 'w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-3.5 rounded-xl text-base transition-all';
+            drawCrashGraph(crashPoint, true);
+            addCrashRecent(crashPoint);
+            addHistory('Crash', crashBet, crashPoint, false, -crashBet);
+            showToast(`Explodiu em ${crashPoint.toFixed(2)}x!`, 'error');
+            return;
+          }
+          crashRAF = requestAnimationFrame(loop);
+        };
+        crashRAF = requestAnimationFrame(loop);
+      } else {
+        // Cashout
+        crashRunning = false;
+        cancelAnimationFrame(crashRAF);
+        const winAmount = +(crashBet * crashMult).toFixed(2);
+        const profit = +(winAmount - crashBet).toFixed(2);
+        balance += winAmount;
+        updateBalanceUI();
+
+        statusEl.textContent = `Você sacou em ${crashMult.toFixed(2)}x (+${formatBRL(profit)})!`;
+        btn.textContent = 'Apostar Demo';
+        btn.className = 'w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-3.5 rounded-xl text-base transition-all';
+        addCrashRecent(crashMult);
+        addHistory('Crash', crashBet, crashMult, true, profit);
+        showToast(`Saque demo: +${formatBRL(profit)}!`, 'success');
+      }
+    }
+
+    function addCrashRecent(val) {
+      const box = document.getElementById('crashRecent');
+      const color = val >= 2 ? 'text-emerald-400' : (val >= 1.5 ? 'text-amber-400' : 'text-rose-400');
+      const tag = document.createElement('span');
+      tag.className = `px-2.5 py-1 rounded-lg bg-slate-800 ${color} text-xs font-bold`;
+      tag.textContent = `${val.toFixed(2)}x`;
+      box.prepend(tag);
+      if (box.children.length > 8) box.lastChild.remove();
+    }
+
+    // =========================================================
+    // 2. MINI-JOGO MINES (5x5)
+    // =========================================================
+    let minesActive = false;
+    let minesBet = 0;
+    let minesBombs = [];
+    let minesFound = 0;
+    let minesMult = 1.00;
+    let minesBombCount = 5;
+
+    function buildMinesBoard() {
+      const grid = document.getElementById('minesGrid');
+      grid.innerHTML = '';
+      for (let i = 0; i < 25; i++) {
+        const btn = document.createElement('button');
+        btn.className = 'mine-tile bg-slate-800 border border-slate-700 rounded-xl flex items-center justify-center text-xl font-bold disabled:opacity-70';
+        btn.dataset.index = i;
+        btn.onclick = () => clickMineTile(i, btn);
+        grid.appendChild(btn);
+      }
+    }
+
+    function handleMinesAction() {
+      const btn = document.getElementById('minesActionBtn');
+      const status = document.getElementById('minesStatus');
+
+      if (!minesActive) {
+        const val = parseFloat(document.getElementById('minesBetInput').value);
+        if (isNaN(val) || val <= 0 || val > balance) {
+          showToast('Saldo fictício insuficiente ou valor inválido.', 'error');
+          return;
+        }
+        minesBet = val;
+        balance -= minesBet;
+        updateBalanceUI();
+
+        minesBombCount = parseInt(document.getElementById('minesCountSelect').value, 10);
+        minesBombs = [];
+        while (minesBombs.length < minesBombCount) {
+          const r = Math.floor(Math.random() * 25);
+          if (!minesBombs.includes(r)) minesBombs.push(r);
+        }
+        minesFound = 0;
+        minesMult = 1.00;
+        minesActive = true;
+
+        document.getElementById('minesMultDisplay').textContent = '1.00x';
+        buildMinesBoard();
+        btn.textContent = 'Sacar Prêmio (0 diamantes)';
+        btn.className = 'w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3.5 rounded-xl text-base transition-all';
+        status.textContent = 'Clique nos blocos para revelar diamantes!';
+      } else {
+        if (minesFound === 0) {
+          showToast('Encontre pelo menos 1 diamante antes de sacar.', 'info');
+          return;
+        }
+        const winAmount = +(minesBet * minesMult).toFixed(2);
+        const profit = +(winAmount - minesBet).toFixed(2);
+        balance += winAmount;
+        updateBalanceUI();
+        minesActive = false;
+        revealAllMines();
+        btn.textContent = 'Iniciar Rodada';
+        btn.className = 'w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-3.5 rounded-xl text-base transition-all';
+        status.textContent = `Você sacou ${formatBRL(winAmount)} (${minesMult.toFixed(2)}x)!`;
+        addHistory('Mines', minesBet, minesMult, true, profit);
+        showToast(`Prêmio demo sacado: +${formatBRL(profit)}!`, 'success');
+      }
+    }
+
+    function clickMineTile(idx, el) {
+      if (!minesActive || el.disabled) return;
+      el.disabled = true;
+
+      if (minesBombs.includes(idx)) {
+        el.className = 'mine-tile bg-rose-500/20 border border-rose-500 rounded-xl flex items-center justify-center text-2xl';
+        el.textContent = '💣';
+        minesActive = false;
+        revealAllMines();
+        document.getElementById('minesActionBtn').textContent = 'Iniciar Rodada';
+        document.getElementById('minesActionBtn').className = 'w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-3.5 rounded-xl text-base transition-all';
+        document.getElementById('minesStatus').textContent = 'Você encontrou uma bomba!';
+        addHistory('Mines', minesBet, minesMult, false, -minesBet);
+        showToast('Bomba! Tente novamente.', 'error');
+      } else {
+        minesFound++;
+        minesMult = +(minesMult * (25 - (minesFound - 1)) / (25 - minesBombCount - (minesFound - 1)) * 0.96).toFixed(2);
+        if (minesMult < 1.1) minesMult = +(1 + minesFound * 0.25).toFixed(2);
+        el.className = 'mine-tile bg-emerald-500/20 border border-emerald-400 rounded-xl flex items-center justify-center text-2xl';
+        el.textContent = '💎';
+        document.getElementById('minesMultDisplay').textContent = `${minesMult.toFixed(2)}x`;
+        document.getElementById('minesActionBtn').textContent = `Sacar (${formatBRL(minesBet * minesMult)})`;
+      }
+    }
+
+    function revealAllMines() {
+      const tiles = document.getElementById('minesGrid').children;
+      for (let i = 0; i < tiles.length; i++) {
+        tiles[i].disabled = true;
+        if (minesBombs.includes(i) && tiles[i].textContent !== '💣') {
+          tiles[i].textContent = '💣';
+          tiles[i].classList.add('bg-rose-500/10', 'border-rose-500/40');
+        }
+      }
+    }
+
+    // =========================================================
+    // 3. MINI-JOGO ROLETA RÁPIDA
+    // =========================================================
+    let selectedRouletteColor = 'red';
+    let rouletteSpinning = false;
+    const rouletteItems = [];
+
+    function initRouletteStrip() {
+      const strip = document.getElementById('rouletteStrip');
+      if (rouletteItems.length > 0) return;
+      for (let i = 0; i < 45; i++) {
+        const type = i % 15 === 0 ? 'green' : (i % 2 === 0 ? 'red' : 'black');
+        rouletteItems.push(type);
+      }
+      strip.innerHTML = rouletteItems.map((t, i) => {
+        const bg = t === 'green' ? 'bg-emerald-600' : (t === 'red' ? 'bg-rose-600' : 'bg-slate-700');
+        return `<div class="shrink-0 w-12 h-14 rounded-xl ${bg} flex items-center justify-center font-black text-white text-sm border border-white/10">${i % 15}</div>`;
+      }).join('');
+      strip.style.transform = 'translateX(0px)';
+    }
+
+    function selectRouletteColor(color) {
+      selectedRouletteColor = color;
+      document.querySelectorAll('.roleta-color-btn').forEach(b => b.classList.remove('border-amber-400', 'scale-105'));
+      document.getElementById(`btn-${color}`).classList.add('border-amber-400', 'scale-105');
+    }
+
+    function spinRoulette() {
+      if (rouletteSpinning) return;
+      const val = parseFloat(document.getElementById('roletaBetInput').value);
+      if (isNaN(val) || val <= 0 || val > balance) {
+        showToast('Saldo fictício insuficiente ou valor inválido.', 'error');
+        return;
+      }
+
+      rouletteSpinning = true;
+      balance -= val;
+      updateBalanceUI();
+
+      const strip = document.getElementById('rouletteStrip');
+      const resultEl = document.getElementById('rouletteResultText');
+      resultEl.textContent = 'Girando...';
+
+      strip.style.transition = 'none';
+      strip.style.transform = 'translateX(0px)';
+
+      const targetIndex = 24 + Math.floor(Math.random() * 12);
+      const targetColor = rouletteItems[targetIndex];
+      const offset = (targetIndex * 56) - 180;
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          strip.style.transition = 'transform 3.2s cubic-bezier(0.15, 0.85, 0.25, 1)';
+          strip.style.transform = `translateX(-${offset}px)`;
+        });
+      });
+
+      setTimeout(() => {
+        rouletteSpinning = false;
+        const colorNames = { red: 'Vermelho', green: 'Verde', black: 'Preto' };
+        const won = targetColor === selectedRouletteColor;
+        const mult = won ? (targetColor === 'green' ? 14 : 2) : 0;
+
+        if (won) {
+          const winAmount = val * mult;
+          balance += winAmount;
+          updateBalanceUI();
+          resultEl.textContent = `Caiu ${colorNames[targetColor]}! Você ganhou ${formatBRL(winAmount - val)}!`;
+          addHistory('Roleta', val, mult, true, winAmount - val);
+          showToast(`Vitória na Roleta! +${formatBRL(winAmount - val)}`, 'success');
+        } else {
+          resultEl.textContent = `Caiu ${colorNames[targetColor]}. Não foi dessa vez.`;
+          addHistory('Roleta', val, 0, false, -val);
+          showToast(`Caiu ${colorNames[targetColor]}. Tente novamente!`, 'error');
+        }
+      }, 3300);
+    }
+
+    // Inicialização
+    window.addEventListener('load', () => {
+      updateBalanceUI();
+      renderCatalog();
+      buildMinesBoard();
+      selectRouletteColor('red');
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
